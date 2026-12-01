@@ -460,7 +460,7 @@ show_usage() {
 
 show_menu() {
     echo -e "
-  ${green}XrayR 后端管理脚本，${plain}${red}不适用于docker${plain}
+  ${green}XrayR 后端管理脚本${plain}
 --- https://github.com/ryyyzer/XrayR ---
   ${green}0.${plain} 修改配置
 ————————————————
