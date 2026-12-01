@@ -58,10 +58,6 @@ elif [[ x"${release}" == x"debian" ]]; then
     if [[ ${os_version} -lt 8 ]]; then
         echo -e "${red}请使用 Debian 8 或更高版本的系统！${plain}\n" && exit 1
     fi
-elif [[ x"${release}" == x"alpine" ]]; then
-    if [[ ${os_version} -lt 3.8 ]]; then
-        echo -e "${red}请使用 Alpine 3.8 或更高版本的系统！${plain}\n" && exit 1
-    fi
 fi
 
 confirm() {
@@ -94,40 +90,40 @@ before_show_menu() {
     show_menu
 }
 
+run_installer() (
+    local script
+    script=$(mktemp) || exit 1
+    trap 'rm -f -- "$script"' EXIT
+    curl -fLsS https://raw.githubusercontent.com/ryyyzer/XrayR-release/master/install.sh -o "$script" &&
+        bash "$script" "$@"
+)
+
 install() {
-    bash <(curl -Ls https://raw.githubusercontent.com/ryyyzer/XrayR-release/master/install.sh)
-    if [[ $? == 0 ]]; then
-        if [[ $# == 0 ]]; then
-            start
-        else
-            start 0
-        fi
+    run_installer || return $?
+    if [[ $# == 0 ]]; then
+        start
+    else
+        start 0
     fi
 }
 
 update() {
+    local target
     if [[ $# == 0 ]]; then
-        echo && echo -n -e "输入指定版本(默认最新版): " && read version
+        echo && read -r -p "输入指定版本(默认最新版): " target
     else
-        version=$2
+        target=${2:-}
     fi
-#    confirm "本功能会强制重装当前最新版，数据不会丢失，是否继续?" "n"
-#    if [[ $? != 0 ]]; then
-#        echo -e "${red}已取消${plain}"
-#        if [[ $1 != 0 ]]; then
-#            before_show_menu
-#        fi
-#        return 0
-#    fi
-    bash <(curl -Ls https://raw.githubusercontent.com/ryyyzer/XrayR-release/master/install.sh) $version
-    if [[ $? == 0 ]]; then
-        echo -e "${green}更新完成，已自动重启 XrayR，请使用 XrayR log 查看运行日志${plain}"
-        exit
+
+    if run_installer "$target"; then
+        echo -e "${green}更新完成，请使用 XrayR log 查看运行日志${plain}"
+        return 0
     fi
 
     if [[ $# == 0 ]]; then
         before_show_menu
     fi
+    return 1
 }
 
 config() {
@@ -161,8 +157,8 @@ uninstall() {
         return 0
     fi
     if [[ x"${release}" == x"alpine" ]]; then
-        service XrayR stop
-        rc-update delete XrayR
+        rc-service XrayR stop
+        rc-update del XrayR default
         rm /etc/init.d/XrayR -f
     else
         systemctl stop XrayR
@@ -191,7 +187,7 @@ start() {
         echo -e "${green}XrayR已运行，无需再次启动，如需重启请选择重启${plain}"
     else
         if [[ x"${release}" == x"alpine" ]]; then
-            service XrayR start
+            rc-service XrayR start
         else
             systemctl start XrayR
         fi
@@ -211,7 +207,7 @@ start() {
 
 stop() {
     if [[ x"${release}" == x"alpine" ]]; then
-        service XrayR stop
+        rc-service XrayR stop
     else
         systemctl stop XrayR
     fi
@@ -230,7 +226,7 @@ stop() {
 
 restart() {
     if [[ x"${release}" == x"alpine" ]]; then
-        service XrayR restart
+        rc-service XrayR restart
     else
         systemctl restart XrayR
     fi
@@ -248,7 +244,7 @@ restart() {
 
 status() {
     if [[ x"${release}" == x"alpine" ]]; then
-        service XrayR status
+        rc-service XrayR status
     else
         systemctl status XrayR --no-pager -l
     fi
@@ -259,7 +255,7 @@ status() {
 
 enable() {
     if [[ x"${release}" == x"alpine" ]]; then
-        rc-update add XrayR
+        rc-update add XrayR default
     else
         systemctl enable XrayR
     fi
@@ -276,7 +272,7 @@ enable() {
 
 disable() {
     if [[ x"${release}" == x"alpine" ]]; then
-        rc-update delete XrayR
+        rc-update del XrayR default
     else
         systemctl disable XrayR
     fi
@@ -293,8 +289,11 @@ disable() {
 
 show_log() {
     if [[ x"${release}" == x"alpine" ]]; then
-        echo -e "${red}OpenRC不支持查看日志${plain}"
-        echo -e "${yellow}请使用文本处理工具直接查阅日志（默认保存位置为/etc/XrayR/）${plain}"
+        if [[ -f /var/log/XrayR.log ]]; then
+            tail -n 50 -f /var/log/XrayR.log
+        else
+            echo -e "${yellow}暂无 XrayR 运行日志（/var/log/XrayR.log）。${plain}"
+        fi
     else
         journalctl -u XrayR.service -e --no-pager -f
     fi
@@ -324,15 +323,16 @@ install_bbr() {
 }
 
 update_shell() {
-    wget -O /usr/bin/XrayR -N --no-check-certificate https://raw.githubusercontent.com/ryyyzer/XrayR-release/master/XrayR.sh
-    if [[ $? != 0 ]]; then
-        echo ""
-        echo -e "${red}下载脚本失败，请检查本机能否连接 Github${plain}"
-        before_show_menu
-    else
-        chmod +x /usr/bin/XrayR
-        echo -e "${green}升级脚本成功，请重新运行脚本${plain}" && exit 0
+    local script
+    script=$(mktemp /usr/bin/.xrayr-manager.XXXXXX) || return 1
+    if curl -fLsS https://raw.githubusercontent.com/ryyyzer/XrayR-release/master/XrayR.sh -o "$script" &&
+        bash -n "$script" && chmod 755 "$script" && mv -fT "$script" /usr/bin/XrayR; then
+        echo -e "${green}升级脚本成功，请重新运行脚本${plain}"
+        return 0
     fi
+    rm -f -- "$script"
+    echo -e "${red}下载或替换管理脚本失败。${plain}" >&2
+    return 1
 }
 
 # 0: running, 1: not running, 2: not installed
@@ -341,12 +341,10 @@ check_status() {
         if [[ ! -f /etc/init.d/XrayR ]]; then
             return 2
         fi
-        temp=$(service XrayR status | grep status | awk '{print $3}' | cut -d "(" -f2 | cut -d ")" -f1)
-        if [[ x"${temp}" == x"started" ]]; then
+        if rc-service XrayR status >/dev/null 2>&1; then
             return 0
-        else
-            return 1
         fi
+        return 1
     else
         if [[ ! -f /etc/systemd/system/XrayR.service ]]; then
             return 2

@@ -5,10 +5,16 @@ description="XrayR Service"
 supervisor="supervise-daemon"
 command="/usr/local/XrayR/XrayR"
 command_args="--config /etc/XrayR/config.yml"
-supervise_daemon_args=" -d /usr/local/XrayR/"
+directory="/usr/local/XrayR"
 command_user="root:root"
+output_log="/var/log/XrayR.log"
+error_log="$output_log"
 
 depend() {
-	after net dns 
-	use net 
+    after net dns
+    use net
+}
+
+start_pre() {
+    checkpath --file --mode 0600 --owner root:root "$output_log"
 }

@@ -11,16 +11,19 @@ Find the source code here: [ryyyzer/XrayR](https://github.com/ryyyzer/XrayR)
 
 # 一键安装
 
-> [!IMPORTANT]
-> 如果使用的是Alpine Linux，请事先使用以下命令安装脚本执行所需的依赖！
-> 
-> ```
-> apk add curl bash grep sed cat
-> ```
+以 root 用户运行。Alpine Linux 使用 OpenRC，安装前先运行 `apk add --no-cache bash`。
 
+```sh
+wget -O install.sh https://raw.githubusercontent.com/ryyyzer/XrayR-release/master/install.sh && bash install.sh
 ```
-bash <(curl -Ls https://raw.githubusercontent.com/ryyyzer/XrayR-release/master/install.sh)
-```
+
+默认安装 [XrayR 的最新正式版](https://github.com/ryyyzer/XrayR/releases/latest)。要安装指定版本，可把最后的命令改为 `bash install.sh v0.9.5`。
+
+## Alpine 安装和升级
+
+Alpine 支持 amd64、arm64、32 位 x86 和 s390x。程序位于 `/usr/local/XrayR/XrayR`，配置位于 `/etc/XrayR`，由 OpenRC 管理服务。新装后先填写配置，再运行 `XrayR start`。用 `XrayR log` 查看 `/var/log/XrayR.log`。
+
+已有通用安装可运行 `XrayR update`。从旧的独立 Alpine 脚本迁移时，直接运行上面的一键安装命令。安装器会保留 `/etc/XrayR` 下已有的配置、证书和规则，将 OpenRC 和管理命令切换到通用安装。原来运行中的服务会在切换后恢复运行。
 
 # 配置文件
 
