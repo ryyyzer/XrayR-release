@@ -135,12 +135,15 @@ install_XrayR() {
 
     if  [ $# == 0 ] ;then
         last_version=$(curl -Ls "https://api.github.com/repos/ryyyzer/XrayR/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
-        if [[ ! -n "$last_version" ]]; then
-            echo -e "${red}检测 XrayR 版本失败，可能是超出 Github API 限制，请稍后再试，或手动指定 XrayR 版本安装${plain}"
-            exit 1
+        if [[ -n "$last_version" ]]; then
+            echo -e "检测到 XrayR 最新版本：${last_version}，开始安装"
+            url="https://github.com/ryyyzer/XrayR/releases/download/${last_version}/XrayR-linux-${arch}.zip"
+        else
+            last_version="latest"
+            echo -e "无法通过 GitHub API 获取版本号，使用最新版下载地址"
+            url="https://github.com/ryyyzer/XrayR/releases/latest/download/XrayR-linux-${arch}.zip"
         fi
-        echo -e "检测到 XrayR 最新版本：${last_version}，开始安装"
-        wget -q -N --no-check-certificate -O /usr/local/XrayR/XrayR-linux.zip https://github.com/ryyyzer/XrayR/releases/download/${last_version}/XrayR-linux-${arch}.zip
+        wget -q -N --no-check-certificate -O /usr/local/XrayR/XrayR-linux.zip "${url}"
         if [[ $? -ne 0 ]]; then
             echo -e "${red}下载 XrayR 失败，请确保你的服务器能够下载 Github 的文件${plain}"
             exit 1
